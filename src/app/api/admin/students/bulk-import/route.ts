@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   const whitelist = (inst.domain_whitelist ?? []) as string[];
   const siteUrl =
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "http://localhost:3000";
-  const redirectTo = `${siteUrl}/login`;
+  const redirectTo = `${siteUrl}/student/login`;
 
   let created = 0;
   let skipped = 0;

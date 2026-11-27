@@ -221,7 +221,7 @@ export async function POST(request: Request) {
 
   const siteUrl =
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "http://localhost:3000";
-  const redirectTo = `${siteUrl}/login`;
+  const redirectTo = `${siteUrl}/admin/register`;
 
   const { data: invited, error: invErr } = await admin.auth.admin.inviteUserByEmail(
     admin_email,

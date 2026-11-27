@@ -124,7 +124,7 @@ Super admins use the in-app flow (mirrors `AddInstitutionForm` → `POST /api/su
 **Follow-up (operations):**
 
 - Institution admin completes signup and configures **canteens**, **owners**, and **staff** per your playbook.
-- Students register at `/register` with institution slug + email matching the whitelist.
+- Students register at `/student/register` with institution slug + email matching the whitelist. Staff, owners, and admins activate from role-specific invitation links.
 
 ---
 

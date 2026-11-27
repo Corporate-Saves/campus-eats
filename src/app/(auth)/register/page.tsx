@@ -6,7 +6,6 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/client";
 
 const registerSchema = z
   .object({
@@ -29,23 +28,6 @@ const registerSchema = z
   });
 
 type RegisterForm = z.infer<typeof registerSchema>;
-
-type InstitutionLookup = {
-  id: string;
-  slug: string;
-  domain_whitelist: string[];
-};
-
-function emailDomain(email: string) {
-  const parts = email.trim().toLowerCase().split("@");
-  return parts.length === 2 ? parts[1] : "";
-}
-
-function domainAllowed(domain: string, whitelist: string[]) {
-  if (!whitelist?.length) return false;
-  const d = domain.toLowerCase();
-  return whitelist.some((w) => w.replace(/^@/, "").toLowerCase() === d);
-}
 
 export default function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
@@ -70,106 +52,35 @@ export default function RegisterPage() {
     setSubmitting(true);
     const slug = values.institutionCode.trim().toLowerCase();
 
-    let institution: InstitutionLookup;
     try {
-      const res = await fetch(
-        `/api/institutions/by-slug/${encodeURIComponent(slug)}`,
-      );
-      const json = (await res.json()) as InstitutionLookup & { error?: string };
-      if (!res.ok) {
-        toast.error(json.error || "Institution not found");
-        setSubmitting(false);
-        return;
-      }
-      institution = {
-        id: json.id,
-        slug: json.slug,
-        domain_whitelist: json.domain_whitelist ?? [],
-      };
-    } catch {
-      toast.error("Could not validate institution");
-      setSubmitting(false);
-      return;
-    }
-
-    const domain = emailDomain(values.email);
-    if (!domainAllowed(domain, institution.domain_whitelist)) {
-      toast.error(
-        `Email must use an allowed domain for this institution (e.g. ${institution.domain_whitelist.join(", ")})`,
-      );
-      setSubmitting(false);
-      return;
-    }
-
-    const supabase = createClient();
-    const { data, error: signError } = await supabase.auth.signUp({
-      email: values.email.trim(),
-      password: values.password,
-      options: {
-        data: {
-          full_name: values.fullName.trim(),
-          institution_id: institution.id,
-          student_id: values.studentId.trim(),
-        },
-      },
-    });
-
-    if (signError) {
-      toast.error(signError.message);
-      setSubmitting(false);
-      return;
-    }
-
-    if (!data.user) {
-      toast.error("Sign up failed");
-      setSubmitting(false);
-      return;
-    }
-
-    const profileRow = {
-      id: data.user.id,
-      institution_id: institution.id,
-      full_name: values.fullName.trim(),
-      role: "student" as const,
-      student_id: values.studentId.trim(),
-    };
-
-    if (data.session) {
-      const { error: insertError } = await supabase
-        .from("profiles")
-        .upsert(profileRow, { onConflict: "id" });
-
-      if (insertError) {
-        toast.error(insertError.message);
-        setSubmitting(false);
-        return;
-      }
-    } else {
       const res = await fetch("/api/auth/register-profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          userId: data.user.id,
           institutionSlug: slug,
           fullName: values.fullName.trim(),
           studentId: values.studentId.trim(),
+          email: values.email.trim(),
+          password: values.password,
         }),
       });
       const body = (await res.json()) as { error?: string };
       if (!res.ok) {
         toast.error(body.error || "Could not create profile");
-        setSubmitting(false);
         return;
       }
+      toast.success("Check your email to confirm your account");
+    } catch {
+      toast.error("Could not create account");
+    } finally {
+      setSubmitting(false);
     }
 
-    toast.success("Check your email to confirm your account");
-    setSubmitting(false);
   });
 
   return (
     <main>
-      <h2 className="text-xl font-semibold text-text">Create account</h2>
+      <h2 className="text-xl font-semibold text-text">Student registration</h2>
       <p className="mt-1 text-sm text-muted">
         Register with your institution code and campus email.
       </p>
@@ -307,7 +218,7 @@ export default function RegisterPage() {
 
       <p className="mt-6 text-center text-sm text-muted">
         Already have an account?{" "}
-        <Link href="/login" className="font-medium text-primary underline">
+        <Link href="/student/login" className="font-medium text-primary underline">
           Sign in
         </Link>
       </p>

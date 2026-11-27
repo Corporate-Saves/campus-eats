@@ -8,6 +8,9 @@ import {
 const PROTECTED_PREFIXES = ["/student", "/staff", "/owner", "/admin"] as const;
 
 function isProtectedPath(pathname: string) {
+  if (/^\/(student|staff|owner|admin)\/(login|register)$/.test(pathname)) {
+    return false;
+  }
   return PROTECTED_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
@@ -53,7 +56,13 @@ export async function middleware(request: NextRequest) {
 
   if (!user) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
+    url.pathname = pathname.startsWith("/staff")
+      ? "/staff/login"
+      : pathname.startsWith("/owner")
+        ? "/owner/login"
+        : pathname.startsWith("/admin")
+          ? "/admin/login"
+          : "/student/login";
     url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);
   }

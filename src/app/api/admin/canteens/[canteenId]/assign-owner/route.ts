@@ -9,6 +9,7 @@ export const runtime = "nodejs";
 
 const bodySchema = z.object({
   email: z.string().email().transform((s) => s.trim().toLowerCase()),
+  role: z.enum(["canteen_owner", "canteen_staff"]).default("canteen_owner"),
 });
 
 type RouteParams = { params: Promise<{ canteenId: string }> };
@@ -62,10 +63,30 @@ export async function POST(request: Request, context: RouteParams) {
     return NextResponse.json({ error: findErr.message }, { status: 500 });
   }
   if (!user) {
-    return NextResponse.json(
-      { error: "No user found with that email. They must sign up first." },
-      { status: 404 },
+    const role = parsed.data.role;
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "http://localhost:3000";
+    const redirectTo = `${siteUrl}/${role === "canteen_owner" ? "owner" : "staff"}/register`;
+    const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(
+      parsed.data.email,
+      { redirectTo },
     );
+    if (inviteError || !invited.user) {
+      return NextResponse.json(
+        { error: inviteError?.message ?? "Could not invite user" },
+        { status: 400 },
+      );
+    }
+    const { error: insertError } = await admin.from("profiles").insert({
+      id: invited.user.id,
+      institution_id: auth.institutionId,
+      canteen_id: canteenId,
+      role,
+    });
+    if (insertError) {
+      await admin.auth.admin.deleteUser(invited.user.id);
+      return NextResponse.json({ error: insertError.message }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true, invited: true, email: parsed.data.email });
   }
 
   const { data: prof, error: profErr } = await admin
@@ -94,7 +115,7 @@ export async function POST(request: Request, context: RouteParams) {
 
   if (prof.role === "institution_admin" || prof.role === "super_admin") {
     return NextResponse.json(
-      { error: "This account role cannot be assigned as canteen owner." },
+      { error: "This account role cannot be assigned to a canteen." },
       { status: 400 },
     );
   }
@@ -102,7 +123,7 @@ export async function POST(request: Request, context: RouteParams) {
   const { error: updErr } = await admin
     .from("profiles")
     .update({
-      role: "canteen_owner",
+      role: parsed.data.role,
       canteen_id: canteenId,
     })
     .eq("id", user.id);

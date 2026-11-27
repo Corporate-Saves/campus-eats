@@ -1,8 +1,14 @@
 import Link from "next/link";
 
 const links = [
-  { href: "/login", label: "Login" },
-  { href: "/register", label: "Register" },
+  { href: "/student/login", label: "Student · Sign in" },
+  { href: "/student/register", label: "Student · Register" },
+  { href: "/staff/login", label: "Staff · Sign in" },
+  { href: "/staff/register", label: "Staff · Activate invitation" },
+  { href: "/owner/login", label: "Owner · Sign in" },
+  { href: "/owner/register", label: "Owner · Activate invitation" },
+  { href: "/admin/login", label: "Admin · Sign in" },
+  { href: "/admin/register", label: "Admin · Activate invitation" },
   { href: "/student/dashboard", label: "Student · Dashboard" },
   { href: "/student/menu", label: "Student · Menu" },
   { href: "/student/orders", label: "Student · Orders" },

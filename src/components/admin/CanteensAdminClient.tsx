@@ -25,6 +25,7 @@ export function CanteensAdminClient() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [assignEmail, setAssignEmail] = useState<Record<string, string>>({});
+  const [assignRole, setAssignRole] = useState<Record<string, "canteen_owner" | "canteen_staff">>({});
   const [assigningId, setAssigningId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -82,7 +83,7 @@ export function CanteensAdminClient() {
     }
   };
 
-  const assignOwner = async (canteenId: string) => {
+  const assignMember = async (canteenId: string) => {
     const email = (assignEmail[canteenId] ?? "").trim().toLowerCase();
     if (!email) {
       toast.error("Enter an email");
@@ -93,14 +94,14 @@ export function CanteensAdminClient() {
       const res = await fetch(`/api/admin/canteens/${canteenId}/assign-owner`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, role: assignRole[canteenId] ?? "canteen_owner" }),
       });
-      const body = (await res.json()) as { error?: string };
+      const body = (await res.json()) as { error?: string; invited?: boolean };
       if (!res.ok) {
         toast.error(body.error ?? "Assignment failed");
         return;
       }
-      toast.success("Canteen owner assigned");
+      toast.success(body.invited ? "Invitation sent" : "Canteen member assigned");
       setAssignEmail((prev) => ({ ...prev, [canteenId]: "" }));
     } catch {
       toast.error("Network error");
@@ -230,7 +231,7 @@ export function CanteensAdminClient() {
                     </p>
                     <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
                       <label className="flex-1 text-sm text-text">
-                        <span className="text-muted">Assign canteen owner (email)</span>
+                        <span className="text-muted">Assign or invite canteen member (email)</span>
                         <input
                           type="email"
                           value={assignEmail[c.id] ?? ""}
@@ -244,13 +245,24 @@ export function CanteensAdminClient() {
                           className="mt-1 w-full rounded-xl border border-muted/25 bg-background px-3 py-2 text-sm"
                         />
                       </label>
+                      <label className="text-sm text-text">
+                        <span className="text-muted">Role</span>
+                        <select
+                          value={assignRole[c.id] ?? "canteen_owner"}
+                          onChange={(e) => setAssignRole((prev) => ({ ...prev, [c.id]: e.target.value as "canteen_owner" | "canteen_staff" }))}
+                          className="mt-1 block w-full rounded-xl border border-muted/25 bg-background px-3 py-2 text-sm"
+                        >
+                          <option value="canteen_owner">Owner</option>
+                          <option value="canteen_staff">Staff</option>
+                        </select>
+                      </label>
                       <button
                         type="button"
                         disabled={assigningId === c.id}
-                        onClick={() => void assignOwner(c.id)}
+                        onClick={() => void assignMember(c.id)}
                         className="rounded-xl border border-muted/30 px-4 py-2 text-sm font-medium hover:bg-muted/10 disabled:opacity-50"
                       >
-                        {assigningId === c.id ? "Assigning…" : "Assign"}
+                        {assigningId === c.id ? "Saving…" : "Assign / invite"}
                       </button>
                     </div>
                   </div>

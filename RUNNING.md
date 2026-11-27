@@ -132,13 +132,13 @@ Run each file in order in the Supabase SQL editor (or any Postgres client):
 In Supabase Dashboard → **Authentication** → **URL configuration**:
 
 - Set **Site URL** to `http://localhost:3000` (or your dev URL).
-- Add **Redirect URLs** for the same origin (and any preview URLs you use).
+- Add **Redirect URLs** for the same origin (and any preview URLs you use), including `/admin/register`, `/owner/register`, and `/staff/register` for role invitations.
 
 If redirects are wrong, magic links and OAuth-style redirects can fail.
 
 ### 5.4 Email confirmation (developer quality of life)
 
-For local testing, many teams temporarily **disable “Confirm email”** for the Email provider (Authentication → Providers → Email), so `signUp` returns a session immediately and the student profile upsert in the register flow succeeds without opening the inbox. Re-enable confirmation before production.
+For local testing, you can temporarily **disable “Confirm email”** for the Email provider (Authentication → Providers → Email). Student registration now creates the profile through the server API regardless of whether signup returns a session. Re-enable confirmation before production.
 
 ### 5.5 Optional demo data (menu, canteen, slots)
 
@@ -160,10 +160,10 @@ Migration `009` defines the **`menu-images`** storage bucket used for menu photo
 
 ### 5.7 Other roles (staff, owner, institution admin, super admin)
 
-- **Student**: use `/register` with a whitelisted email domain after seed (or your own institution row + whitelist).
-- **Staff / owner / institution_admin / super_admin**: not created by the public register form alone. Typical approaches:
-  - Use in-app superadmin / institution flows once you have a first `super_admin` profile, or
-  - Insert or update `profiles` (and related rows) carefully via SQL / Supabase dashboard, matching your RLS and business rules.
+- **Student**: use `/student/register` with a whitelisted email domain after seed (or your own institution row + whitelist).
+- **Staff / owner**: an institution admin assigns an existing user or invites a new email from the canteens page. New users activate through `/staff/register` or `/owner/register` from the invitation link.
+- **Institution admin**: a super admin creates the institution and invites its admin, who activates through `/admin/register`.
+- **Super admin**: bootstrap through trusted database administration. Public registration never grants this role.
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) §6 for adding a tenant via superadmin in a deployed environment.
 
@@ -179,7 +179,8 @@ Default URL: **http://localhost:3000** (Next.js default port).
 
 **Useful routes to verify:**
 
-- `/login`, `/register?slug=demo-college` (after seed)
+- `/student/login`, `/student/register?slug=demo-college` (after seed)
+- `/staff/login`, `/owner/login`, `/admin/login` and their invitation registration pages
 - Protected areas: `/student`, `/staff`, `/owner`, `/admin` (require auth + profile role)
 
 ---

@@ -18,7 +18,16 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>;
 
-export function LoginForm() {
+export type LoginAudience = "student" | "staff" | "owner" | "admin";
+
+const audienceRoles: Record<LoginAudience, string[]> = {
+  student: ["student"],
+  staff: ["canteen_staff"],
+  owner: ["canteen_owner"],
+  admin: ["institution_admin", "super_admin"],
+};
+
+export function LoginForm({ audience }: { audience?: LoginAudience }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -71,7 +80,19 @@ export function LoginForm() {
     }
 
     if (!profile?.role) {
+      await supabase.auth.signOut();
       toast.error("No profile found. Please register first.");
+      setSubmitting(false);
+      return;
+    }
+
+    if (audience && !audienceRoles[audience].includes(profile.role)) {
+      await supabase.auth.signOut();
+      const correctAudience =
+        profile.role === "canteen_staff" ? "staff" :
+        profile.role === "canteen_owner" ? "owner" :
+        profile.role === "institution_admin" || profile.role === "super_admin" ? "admin" : "student";
+      toast.error(`Use the ${correctAudience} sign-in page.`);
       setSubmitting(false);
       return;
     }
@@ -118,9 +139,11 @@ export function LoginForm() {
 
   return (
     <>
-      <h2 className="text-xl font-semibold text-text">Sign in</h2>
+      <h2 className="text-xl font-semibold text-text">
+        {audience ? `${audience[0]!.toUpperCase()}${audience.slice(1)} sign in` : "Sign in"}
+      </h2>
       <p className="mt-1 text-sm text-muted">
-        Use your campus email and password.
+        Use your account email and password.
       </p>
       {tenantNotice ? (
         <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100">
@@ -180,9 +203,9 @@ export function LoginForm() {
       </form>
 
       <p className="mt-6 text-center text-sm text-muted">
-        No account?{" "}
-        <Link href="/register" className="font-medium text-primary underline">
-          Register
+        {audience && audience !== "student" ? "Have an invitation?" : "No account?"}{" "}
+        <Link href={audience ? `/${audience}/register` : "/register"} className="font-medium text-primary underline">
+          {audience && audience !== "student" ? "Activate invitation" : "Register"}
         </Link>
       </p>
     </>
